@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Voice preview: call Northstar Plumbing | Assist Street</title>
+    <meta name="description" content="A phone-style call with an AI assistant, in your browser. Speak, and it answers out loud. A made-up plumbing company, a real assistant." />
+    <meta name="theme-color" content="#07080b" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <style>
+      @font-face { font-family: 'Archivo'; src: url('/assets/fonts/archivo-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; }
+      @font-face { font-family: 'Inter'; src: url('/assets/fonts/inter-latin.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+      :root { --bg: #07080b; --surface: #11141a; --surface-2: #171b23; --line: rgba(255,255,255,.1); --text: #eceef1; --muted: #9aa1ad; --red: #ff2d55; --amber: #ffb547; --green: #3ddc97; }
+      * { box-sizing: border-box; }
+      html { background: var(--bg); }
+      body { margin: 0; font: 16px/1.55 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--text); background: radial-gradient(900px 500px at 70% -10%, rgba(255,45,85,.14), transparent 60%), var(--bg); min-height: 100vh; }
+      a { color: inherit; }
+      .skip { position: absolute; left: -999px; }
+      .skip:focus { left: 12px; top: 12px; background: #fff; color: #000; padding: 8px 12px; z-index: 10; }
+      .bar { border-bottom: 1px solid var(--line); background: rgba(7,8,11,.8); }
+      .bar-in { max-width: 1040px; margin: 0 auto; padding: 12px 18px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 15px; }
+      .lvl { display: inline-block; font: 700 12px Archivo, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin-right: 8px; }
+      .back { color: #c9ced6; font-size: 14px; text-decoration: none; border: 1px solid rgba(255,255,255,.2); padding: 5px 12px; border-radius: 999px; }
+      .back:hover { border-color: #fff; color: #fff; }
+      main { max-width: 1040px; margin: 0 auto; padding: 28px 18px 60px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 22px; align-items: start; }
+      h1 { font: 800 clamp(28px, 4.4vw, 44px)/1.05 Archivo, Inter, sans-serif; letter-spacing: -.025em; margin: 0 0 8px; grid-column: 1 / -1; }
+      .sub { color: var(--muted); max-width: 640px; margin: 0 0 6px; grid-column: 1 / -1; }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px; }
+      .phone { display: grid; gap: 18px; justify-items: center; text-align: center; }
+      .who { display: grid; gap: 2px; justify-items: center; }
+      .avatar { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(145deg, #1d2430, #11141a); border: 1px solid var(--line); font: 800 28px Archivo, sans-serif; letter-spacing: -.02em; position: relative; }
+      .avatar::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid transparent; transition: border-color .2s, box-shadow .2s; }
+      .avatar[data-s="listening"]::after { border-color: var(--green); box-shadow: 0 0 22px rgba(61,220,151,.35); }
+      .avatar[data-s="hearing"]::after { border-color: var(--green); box-shadow: 0 0 34px rgba(61,220,151,.6); }
+      .avatar[data-s="thinking"]::after { border-color: var(--amber); box-shadow: 0 0 22px rgba(255,181,71,.4); }
+      .avatar[data-s="speaking"]::after { border-color: var(--red); box-shadow: 0 0 30px rgba(255,45,85,.55); }
+      .name { font: 700 20px Archivo, sans-serif; margin-top: 8px; }
+      .status { color: var(--muted); font-size: 15px; min-height: 1.6em; }
+      .meter { display: flex; gap: 4px; height: 34px; align-items: center; }
+      .meter i { width: 5px; height: 6px; border-radius: 3px; background: #2a303b; transition: height .08s, background .12s; }
+      .meter.on i { background: var(--green); }
+      .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+      button { font: 700 15px Inter, system-ui, sans-serif; cursor: pointer; border: 0; border-radius: 999px; padding: 12px 22px; color: #fff; }
+      button:focus-visible, input:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+      .call { background: #1f8f5f; box-shadow: 0 8px 26px -10px rgba(61,220,151,.8); font-size: 17px; padding: 14px 28px; }
+      .call:hover { background: #25a56e; }
+      .hang { background: var(--red); box-shadow: 0 8px 26px -10px rgba(255,45,85,.8); }
+      .hang:hover { background: #ff4468; }
+      .ghost { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.2); font-weight: 600; font-size: 14px; padding: 9px 16px; }
+      .ghost:hover { border-color: var(--amber); }
+      .voiceopts { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: center; font-size: 13.5px; color: var(--muted); }
+      .voiceopts input[type=checkbox] { accent-color: var(--green); }
+      .voiceopts label { display: inline-flex; gap: 8px; align-items: center; }
+      .voicepick { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: center; font-size: 13.5px; color: var(--muted); }
+      .voicepick select { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; max-width: 260px; }
+      [hidden] { display: none !important; }
+      .timer { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+      .captions { margin-top: 18px; display: grid; gap: 10px; max-height: 320px; overflow: auto; text-align: left; }
+      .msg { padding: 10px 14px; border-radius: 14px; max-width: 92%; border: 1px solid var(--line); }
+      .msg small { display: block; font: 700 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+      .msg.you { justify-self: end; background: #1a2230; }
+      .msg.bot { background: #141a14; border-color: rgba(61,220,151,.25); }
+      .msg.note { background: transparent; border-style: dashed; color: var(--muted); font-size: 14px; max-width: 100%; }
+      .asks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+      .ask { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.2); font: 600 13.5px Inter, sans-serif; padding: 7px 13px; }
+      .ask:hover:not(:disabled) { border-color: var(--red); background: rgba(255,45,85,.14); }
+      .ask:disabled { opacity: .45; cursor: not-allowed; }
+      .typed { display: flex; gap: 8px; margin-top: 12px; }
+      .typed input { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; }
+      h2 { font: 700 13px Archivo, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0 0 12px; }
+      .seen dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 15px; }
+      .seen dt { color: var(--muted); }
+      .seen dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+      .tag { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; background: #222833; }
+      .tag.ready { background: rgba(255,45,85,.2); color: #ffb3c0; }
+      .tag.yes { background: rgba(255,181,71,.2); color: #ffd699; }
+      .lead { margin-top: 14px; padding: 14px; border: 1px dashed rgba(255,181,71,.5); border-radius: 14px; background: rgba(255,181,71,.07); }
+      .lead p { margin: 0 0 10px; font-size: 14.5px; }
+      .lead label { display: block; font-size: 13.5px; color: var(--muted); margin: 8px 0 3px; }
+      .lead input { width: 100%; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+      .lead button { margin-top: 10px; background: var(--amber); color: #1a1205; padding: 9px 18px; }
+      .fine { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin: 14px 0 0; }
+      .timings { color: var(--muted); font-size: 13.5px; margin-top: 12px; }
+      @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+      @media (prefers-reduced-motion: reduce) { .meter i, .avatar::after { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the call</a>
+    <div class="bar" role="region" aria-label="Demo information">
+      <div class="bar-in">
+        <div><span class="lvl">Voice preview</span><b>A phone-style call, in your browser.</b> Made-up business, real assistant.</div>
+        <a class="back" href="/demos">← Back to demos</a>
+      </div>
+    </div>
+
+    <main id="main">
+      <h1>Call Northstar Plumbing</h1>
+      <p class="sub">Press the green button, allow your microphone, and talk. The assistant answers out loud, in your language where your device has a voice for it. Try a call-out price, an emergency, or something it won't know.</p>
+
+      <section class="card phone" aria-label="Call">
+        <div class="who">
+          <div class="avatar" id="avatar" data-s="idle" aria-hidden="true">NP</div>
+          <div class="name">Northstar Plumbing</div>
+          <div class="status" id="status" role="status" aria-live="polite">Ready to call</div>
+        </div>
+        <div class="meter" id="meter" aria-hidden="true"></div>
+        <div class="timer" id="timer" hidden>0:00 · the demo call ends at 3:00</div>
+        <div class="controls">
+          <button class="call" id="call" type="button">Start the call</button>
+          <button class="hang" id="hang" type="button" hidden>Hang up</button>
+          <button class="ghost" id="skip" type="button" hidden>Stop talking, my turn</button>
+        </div>
+        <div class="voiceopts" id="voiceopts">
+          <label><input type="checkbox" id="natural" checked /> Natural AI voice</label>
+          <label class="voicepick" id="voicepick" hidden>Device voice <select id="voice" aria-label="Choose the device voice, used when the AI voice is off or unavailable"></select></label>
+        </div>
+        <div style="width:100%">
+          <div class="captions" id="captions" aria-live="polite" aria-label="What was said"></div>
+          <div class="asks" id="asks" aria-label="Or tap a line instead of speaking">
+            <button class="ask" type="button" disabled data-q="How much do you charge for a call-out?">"How much is a call-out?"</button>
+            <button class="ask" type="button" disabled data-q="I have a leak under my kitchen sink and I need someone tonight.">"I have a leak tonight."</button>
+            <button class="ask" type="button" disabled data-q="Can you fix a solar panel?">"Can you fix a solar panel?"</button>
+            <button class="ask" type="button" disabled data-q="¿Pueden venir mañana? Mi calentador no funciona.">"¿Pueden venir mañana?" (Spanish)</button>
+          </div>
+          <form class="typed" id="typed" hidden>
+            <input id="typedText" type="text" autocomplete="off" aria-label="Type your message instead" placeholder="No microphone? Type here" />
+            <button class="ghost" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <aside class="card seen" aria-label="What the team sees">
+        <h2>What the team sees</h2>
+        <dl>
+          <dt>Language</dt><dd id="sLang">–</dd>
+          <dt>Wants</dt><dd id="sIntent">–</dd>
+          <dt>Needs a person</dt><dd id="sHuman">–</dd>
+          <dt>Summary</dt><dd id="sSummary">–</dd>
+        </dl>
+        <div class="timings" id="timings"></div>
+        <div class="lead" id="lead" hidden>
+          <p><b>The assistant asked for details.</b> In a real set-up this goes straight to the business's dashboard and inbox. In this preview nothing is sent.</p>
+          <form id="leadForm">
+            <label for="lName">Name</label><input id="lName" autocomplete="name" />
+            <label for="lPhone">Best number</label><input id="lPhone" autocomplete="tel" />
+            <button type="submit">Send to the team (preview)</button>
+          </form>
+          <p id="leadDone" hidden style="margin-top:10px"><b>Captured.</b> The team would now see this on their dashboard, with what was asked and in which language.</p>
+        </div>
+        <p class="fine">Northstar Plumbing is a made-up business. Your voice is sent to an AI service to be written down, and we do not keep the recording. On the free AI plans this demo uses, the provider may use what it receives to improve its products, so please don't say anything private. The words of the conversation are saved to this demo business's dashboard, like the chat on the other demos. This is a browser preview: a real phone line would add a phone number and a voice service on top of this same assistant.</p>
+      </aside>
+    </main>
+
+    <script>
+      (function () {
+        'use strict';
+        var BUSINESS = 'northstar-plumbing';
+        // Local testing only: ?api=https://example.com sends the calls there.
+        var local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        var API = (local && new URLSearchParams(location.search).get('api')) || '';
+        var MAX_CALL_MS = 180000;       // the demo call ends itself at 3 minutes
+        var MAX_TURNS = 12;             // and after 12 things the caller says
+        var MAX_UTTERANCE_MS = 20000;
+        var SILENCE_END_MS = 950;       // quiet this long means "they've finished"
+        var MIN_SPEECH_MS = 450;        // shorter blips (a cough) are ignored
+        var TARGET_RATE = 16000;
+        var GREETING = "Thanks for calling Northstar Plumbing. I'm the AI assistant. How can I help?";
+
+        var $ = function (id) { return document.getElementById(id); };
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        var synth = window.speechSynthesis;
+        var micOk = Boolean(AudioCtx && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+        // ---------- meter ----------
+        var meter = $('meter');
+        var bars = [];
+        for (var b = 0; b < 24; b++) { var i = document.createElement('i'); meter.appendChild(i); bars.push(i); }
+        function drawMeter(level) {
+          var on = level > 0;
+          meter.classList.toggle('on', on);
+          for (var k = 0; k < bars.length; k++) {
+            var wave = on ? Math.min(34, 6 + level * 260 * (0.45 + 0.55 * Math.abs(Math.sin(k * 0.9 + Date.now() / 140)))) : 6;
+            bars[k].style.height = wave + 'px';
+          }
+        }
+        drawMeter(0);
+
+        // ---------- state ----------
+        var state = 'idle'; // idle | starting | listening | hearing | thinking | speaking | ended
+        var call = null;
+        function setState(s, text) {
+          state = s;
+          $('avatar').setAttribute('data-s', s);
+          if (text) $('status').textContent = text;
+          var live = s !== 'idle' && s !== 'ended';
+          $('call').hidden = live;
+          $('hang').hidden = !live;
+          $('skip').hidden = s !== 'speaking';
+          $('timer').hidden = !live;
+          setAsks(live && s !== 'starting');
+          if (!live) drawMeter(0);
+        }
+        function setAsks(on) {
+          var list = $('asks').querySelectorAll('button');
+          for (var n = 0; n < list.length; n++) list[n].disabled = !on;
+        }
+        function addCaption(who, text, kind) {
+          var el = document.createElement('div');
+          el.className = 'msg ' + kind;
+          var s = document.createElement('small');
+          s.textContent = who;
+          var p = document.createElement('span');
+          p.textContent = text;
+          if (who) el.appendChild(s);
+          el.appendChild(p);
+          $('captions').appendChild(el);
+          $('captions').scrollTop = $('captions').scrollHeight;
+        }
+
+        // ---------- speaking ----------
+        function baseLang(code) { return String(code || 'en').toLowerCase().replace('_', '-').split('-')[0]; }
+        // Voices that sound better are preferred; novelty voices (Bells, Boing, Grandma...) are never picked automatically.
+        var NOVELTY = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|grandma|grandpa|rocko|eddy)\b/i;
+        var LIKELY_GOOD = ['serena', 'kate', 'stephanie', 'martha', 'shelley', 'flo', 'sandy', 'arthur', 'oliver', 'daniel'];
+        function voiceScore(v) {
+          var name = v.name || '';
+          var score = 0;
+          if (/premium|enhanced|neural|natural|siri/i.test(name)) score += 100;
+          if (/google|online/i.test(name) || v.localService === false) score += 60;
+          var i = LIKELY_GOOD.indexOf(name.split(' ')[0].toLowerCase());
+          if (i >= 0) score += 40 - i;
+          if (/en[-_]GB/i.test(v.lang || '')) score += 20;
+          if (NOVELTY.test(name)) score -= 200;
+          return score;
+        }
+        function voicesFor(code) {
+          var base = baseLang(code);
+          return synth.getVoices().filter(function (v) {
+            return v.lang && v.lang.toLowerCase().replace('_', '-').split('-')[0] === base;
+          }).sort(function (a, b) { return voiceScore(b) - voiceScore(a); });
+        }
+        var preferredVoice = '';
+        try { preferredVoice = localStorage.getItem('voiceName') || ''; } catch (e) {}
+        function pickVoice(code) {
+          if (!synth) return null;
+          var list = voicesFor(code);
+          if (!list.length) return null;
+          if (baseLang(code) === 'en' && preferredVoice) {
+            var chosen = list.filter(function (v) { return v.name === preferredVoice; })[0];
+            if (chosen) return chosen;
+          }
+          return list[0];
+        }
+        function fillVoiceList() {
+          var sel = $('voice');
+          if (!synth || !synth.getVoices || !sel) return;
+          var list = voicesFor('en').filter(function (v) { return !NOVELTY.test(v.name) || v.name === preferredVoice; });
+          if (!list.length) { $('voicepick').hidden = true; return; }
+          sel.innerHTML = '';
+          var auto = document.createElement('option');
+          auto.value = ''; auto.textContent = 'Best available (' + list[0].name.replace(/ \(English.*\)/, '') + ')';
+          sel.appendChild(auto);
+          list.forEach(function (v) {
+            var o = document.createElement('option');
+            o.value = v.name; o.textContent = v.name.replace(/ \(English.*\)/, '') + ' \u00b7 ' + v.lang;
+            sel.appendChild(o);
+          });
+          sel.value = preferredVoice && list.some(function (v) { return v.name === preferredVoice; }) ? preferredVoice : '';
+          $('voicepick').hidden = false;
+        }
+        $('natural').checked = natural;
+        $('natural').addEventListener('change', function () {
+          natural = $('natural').checked;
+          try { localStorage.setItem('naturalVoice', natural ? 'on' : 'off'); } catch (e) {}
+        });
+        if (synth) {
+          fillVoiceList();
+          synth.onvoiceschanged = fillVoiceList;
+          $('voice').addEventListener('change', function () {
+            preferredVoice = $('voice').value;
+            try { localStorage.setItem('voiceName', preferredVoice); } catch (e) {}
+            unlockSpeech();
+            var token = ++speakToken;
+            speakBrowser('Thanks for calling Northstar Plumbing. How can I help?', 'en', token);
+          });
+        }
+        // Makes text sound right when read out: no markdown, links or emoji; "£49" becomes "49 pounds".
+        function forSpeech(text) {
+          return String(text)
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+            .replace(/https?:\/\/\S+/g, '')
+            .replace(/[*_#`>~]/g, '')
+            .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+            .replace(/£\s?(\d+(?:\.\d+)?)/g, '$1 pounds')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+        var speakToken = 0;
+        var natural = true;
+        try { if (localStorage.getItem('naturalVoice') === 'off') natural = false; } catch (e) {}
+        var outCtx = null, currentSource = null, ttsAbort = null;
+        var speechCache = {}; // decoded audio by language + sentence (the greeting, repeated answers)
+
+        // Shows which voice spoke, beside the timings.
+        function setVoiceNote(text) {
+          var line = $('timings').textContent.replace(/ Voice:.*$/, '');
+          $('timings').textContent = line + (text ? ' Voice: ' + text + '.' : '');
+        }
+
+        // The device's own voice. Resolves when done, or when there is no voice for that language.
+        function speakBrowser(clean, lang, token) {
+          return new Promise(function (resolve) {
+            var voice = clean && synth && typeof SpeechSynthesisUtterance !== 'undefined' ? pickVoice(lang) : null;
+            if (!voice) { setTimeout(resolve, Math.min(4000, 700 + clean.split(' ').length * 120)); return; }
+            // Long replies are spoken sentence by sentence (some browsers cut off after ~15s).
+            var parts = clean.match(/[^.!?]+[.!?]*/g) || [clean];
+            var index = 0;
+            var guard = setTimeout(done, 5000 + clean.split(' ').length * 450);
+            function done() { clearTimeout(guard); resolve(); }
+            function next() {
+              if (token !== speakToken || index >= parts.length) return done();
+              var u = new SpeechSynthesisUtterance(parts[index++].trim());
+              u.voice = voice; u.lang = voice.lang;
+              u.onend = next; u.onerror = done;
+              synth.speak(u);
+            }
+            synth.cancel();
+            next();
+          });
+        }
+
+        // The natural AI voice: each sentence is turned into audio by /api/tts and played in order.
+        function outputContext() {
+          if (!outCtx) outCtx = new AudioCtx();
+          if (outCtx.state === 'suspended') outCtx.resume();
+          return outCtx;
+        }
+        function fetchSpeech(sentence, lang, signal) {
+          return fetch(API + '/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: signal,
+            body: JSON.stringify({ text: sentence, language: lang, business: BUSINESS }) })
+            .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.audio) throw new Error(d.error || 'no audio'); return d; }); });
+        }
+        function decodeSpeech(d) {
+          var bin = atob(d.audio), bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return new Promise(function (resolve, reject) { outputContext().decodeAudioData(bytes.buffer, resolve, reject); });
+        }
+        function playBuffer(buffer, token) {
+          return new Promise(function (resolve) {
+            if (token !== speakToken) return resolve();
+            var src = outputContext().createBufferSource();
+            src.buffer = buffer; src.connect(outCtx.destination);
+            currentSource = src;
+            src.onended = function () { if (currentSource === src) currentSource = null; resolve(); };
+            src.start();
+          });
+        }
+        function speakNatural(clean, lang, token) {
+          var sentences = (clean.match(/[^.!?]+[.!?]*/g) || [clean]).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 4);
+          var ctrl = new AbortController();
+          ttsAbort = ctrl;
+          // Ask for every sentence at once, play them in order as they arrive.
+          var jobs = sentences.map(function (sent) {
+            var key = baseLang(lang) + '|' + sent;
+            if (speechCache[key]) return Promise.resolve(speechCache[key]);
+            return fetchSpeech(sent, lang, ctrl.signal).then(function (d) {
+              return decodeSpeech(d).then(function (b) { var item = { buffer: b, provider: d.provider, ms: d.ms }; speechCache[key] = item; return item; });
+            });
+          });
+          jobs.forEach(function (j) { j.catch(function () {}); });
+          var index = 0;
+          function next() {
+            if (token !== speakToken || index >= sentences.length) return Promise.resolve();
+            var i = index++;
+            var wait = new Promise(function (_, reject) { setTimeout(function () { reject(new Error('slow')); }, i === 0 ? 7000 : 6000); });
+            return Promise.race([jobs[i], wait]).then(function (r) {
+              if (i === 0) setVoiceNote((r.provider === 'cloudflare' ? 'Cloudflare' : 'Gemini') + ' AI voice, first sentence ready in ' + (r.ms / 1000).toFixed(1) + 's');
+              return playBuffer(r.buffer, token).then(next);
+            }, function () {
+              // The AI voice failed or was too slow: say the rest with the device's own voice.
+              try { ctrl.abort(); } catch (e) {}
+              if (token !== speakToken) return;
+              setVoiceNote("your device's voice (the AI voice wasn't available)");
+              return speakBrowser(sentences.slice(i).join(' '), lang, token);
+            });
+          }
+          return next();
+        }
+
+        // Speaks a reply. Resolves when finished, interrupted, or when nothing can speak it.
+        function speak(text, lang) {
+          var token = ++speakToken;
+          var clean = forSpeech(text);
+          if (!clean) return Promise.resolve();
+          if (natural && AudioCtx) return speakNatural(clean, lang, token).catch(function () { return speakBrowser(clean, lang, token); });
+          setVoiceNote("your device's voice");
+          return speakBrowser(clean, lang, token);
+        }
+        function stopSpeaking() {
+          speakToken++;
+          if (ttsAbort) { try { ttsAbort.abort(); } catch (e) {} ttsAbort = null; }
+          if (currentSource) { try { currentSource.stop(); } catch (e) {} currentSource = null; }
+          if (synth) synth.cancel();
+        }
+        var unlocked = false;
+        function unlockSpeech() { // iOS only speaks after a tap, so unlock on the call button
+          if (natural && AudioCtx) outputContext();
+          if (unlocked || !synth || typeof SpeechSynthesisUtterance === 'undefined') return;
+          unlocked = true;
+          var u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u);
+        }
+        if (synth && synth.getVoices) synth.getVoices();
+
+        // ---------- microphone, and knowing when someone has finished talking ----------
+        function openMic() {
+          return navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+            .then(function (stream) {
+              var ctx = new AudioCtx();
+              var source = ctx.createMediaStreamSource(stream);
+              var proc = ctx.createScriptProcessor(2048, 1, 1);
+              var mic = {
+                stream: stream, ctx: ctx, source: source, proc: proc, rate: ctx.sampleRate,
+                frameMs: 2048 / ctx.sampleRate * 1000,
+                noiseLevel: 0.004, threshold: 0.02, active: 0, quietMs: 0, speechMs: 0, chunks: [], preroll: [], hearing: false, startedAt: 0
+              };
+              proc.onaudioprocess = function (e) { onFrame(mic, e.inputBuffer.getChannelData(0)); };
+              source.connect(proc);
+              proc.connect(ctx.destination);
+              return mic;
+            });
+        }
+        function closeMic(mic) {
+          if (!mic) return;
+          try { mic.source.disconnect(); mic.proc.disconnect(); } catch (e) {}
+          mic.stream.getTracks().forEach(function (t) { t.stop(); });
+          try { mic.ctx.close(); } catch (e) {}
+        }
+        function rms(data) { var s = 0; for (var n = 0; n < data.length; n++) s += data[n] * data[n]; return Math.sqrt(s / data.length); }
+        function onFrame(mic, data) {
+          if (!call || call.mic !== mic) return;
+          var level = rms(data);
+          mic.frames = (mic.frames || 0) + 1; mic.lastLevel = level;
+          if (state !== 'listening' && state !== 'hearing') { mic.hearing = false; mic.chunks = []; mic.preroll = []; mic.active = 0; return; }
+          drawMeter(Math.min(0.25, level));
+          var loud = level > mic.threshold;
+          // The background noise level is tracked while nobody is talking, and the bar for "speech" sits above it.
+          if (!mic.hearing && !loud) {
+            mic.noiseLevel = mic.noiseLevel * 0.95 + level * 0.05;
+            mic.threshold = Math.max(0.015, Math.min(0.04, mic.noiseLevel * 3 + 0.006));
+          }
+          var copy = new Float32Array(data);
+          if (!mic.hearing) {
+            mic.preroll.push(copy);
+            if (mic.preroll.length > 8) mic.preroll.shift();
+            mic.active = loud ? mic.active + 1 : 0;
+            if (mic.active >= 2) {
+              mic.hearing = true; mic.chunks = mic.preroll.slice(); mic.preroll = [];
+              mic.quietMs = 0; mic.speechMs = 0; mic.startedAt = Date.now();
+              setState('hearing', 'Listening to you…');
+            }
+            return;
+          }
+          mic.chunks.push(copy);
+          if (loud) { mic.quietMs = 0; mic.speechMs += mic.frameMs; } else { mic.quietMs += mic.frameMs; }
+          var tooLong = Date.now() - mic.startedAt > MAX_UTTERANCE_MS;
+          if (mic.quietMs >= SILENCE_END_MS || tooLong) finishUtterance(mic);
+        }
+        function finishUtterance(mic) {
+          var chunks = mic.chunks, speechMs = mic.speechMs;
+          mic.hearing = false; mic.chunks = []; mic.active = 0; mic.preroll = [];
+          if (speechMs < MIN_SPEECH_MS) { setState('listening', "I'm listening. Go ahead."); return; }
+          setState('thinking', 'Thinking…');
+          drawMeter(0);
+          var t0 = Date.now();
+          transcribe(encodeWav(chunks, mic.rate)).then(function (heard) {
+            var tTranscribe = Date.now() - t0;
+            if (!call) return;
+            if (!heard) { return say("Sorry, I didn't catch that. Could you say it again?", 'en', { note: true }); }
+            return respond(heard, { transcribeMs: tTranscribe });
+          });
+        }
+        function encodeWav(chunks, inputRate) {
+          var length = 0;
+          chunks.forEach(function (c) { length += c.length; });
+          var samples = new Float32Array(length), offset = 0;
+          chunks.forEach(function (c) { samples.set(c, offset); offset += c.length; });
+          var ratio = inputRate / TARGET_RATE;
+          var outLength = Math.floor(samples.length / ratio);
+          var view = new DataView(new ArrayBuffer(44 + outLength * 2));
+          function str(pos, s) { for (var q = 0; q < s.length; q++) view.setUint8(pos + q, s.charCodeAt(q)); }
+          str(0, 'RIFF'); view.setUint32(4, 36 + outLength * 2, true); str(8, 'WAVE');
+          str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+          view.setUint32(24, TARGET_RATE, true); view.setUint32(28, TARGET_RATE * 2, true);
+          view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+          str(36, 'data'); view.setUint32(40, outLength * 2, true);
+          for (var j = 0; j < outLength; j++) {
+            var start = Math.floor(j * ratio), end = Math.min(samples.length, Math.floor((j + 1) * ratio)), sum = 0;
+            for (var k = start; k < end; k++) sum += samples[k];
+            var v = Math.max(-1, Math.min(1, sum / Math.max(1, end - start)));
+            view.setInt16(44 + j * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+          }
+          var bytes = new Uint8Array(view.buffer), binary = '';
+          for (var x = 0; x < bytes.length; x += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(x, x + 0x8000));
+          return btoa(binary);
+        }
+
+        // ---------- talking to the assistant ----------
+        function postJson(path, body) {
+          return fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); });
+        }
+        function transcribe(audio) {
+          return postJson('/api/transcribe', { audio: audio, business: BUSINESS })
+            .then(function (r) { return r.ok && r.data && r.data.text ? r.data.text : ''; })
+            .catch(function () { return ''; });
+        }
+        var timings = { transcribeMs: null, chatMs: null };
+        function respond(text, opts) {
+          opts = opts || {};
+          if (!call) return Promise.resolve();
+          call.turns++;
+          addCaption('You', text, 'you');
+          setState('thinking', 'Thinking…');
+          var t1 = Date.now();
+          return postJson('/api/chat', { message: text, conversationId: call.conversationId, business: BUSINESS, channel: 'voice' })
+            .then(function (r) {
+              var d = r.data || {};
+              if (!call) return;
+              call.conversationId = d.conversationId || call.conversationId;
+              var chatMs = Date.now() - t1;
+              showSeen(d, opts.transcribeMs, chatMs);
+              var answer = d.answer || "Sorry, I couldn't answer that just now. Please leave your details and the team will call you back.";
+              if (d.suggestLeadCapture) $('lead').hidden = false;
+              return say(answer, d.language || 'en', {});
+            })
+            .catch(function () {
+              if (!call) return;
+              return say("Sorry, I couldn't answer that just now. Please try again in a moment.", 'en', { note: true });
+            });
+        }
+        // Shows what was said, speaks it, then goes back to listening.
+        function say(text, lang, opts) {
+          if (!call) return Promise.resolve();
+          addCaption(opts.note ? '' : 'Northstar assistant', text, opts.note ? 'note' : 'bot');
+          var hasVoice = Boolean(pickVoice(lang));
+          setState('speaking', hasVoice ? 'Northstar is speaking…' : (synth ? 'Reading shown on screen (no ' + (lang || 'en') + ' voice on this device)' : 'Reply shown on screen'));
+          var me = call;
+          return speak(text, lang).then(function () {
+            if (!call || call !== me) return;
+            if (call.turns >= MAX_TURNS) return endCall('That was the end of the demo call. Thanks for trying it.', true);
+            if (call.mic) setState('listening', "I'm listening. Go ahead.");
+            else setState('listening', 'Type your message below.');
+          });
+        }
+        function showSeen(d, transcribeMs, chatMs) {
+          $('sLang').textContent = d.language ? String(d.language).toUpperCase() : '–';
+          var intent = d.intent || '–';
+          $('sIntent').innerHTML = '';
+          var tag = document.createElement('span');
+          tag.className = 'tag' + (intent === 'ready' ? ' ready' : '');
+          tag.textContent = intent === 'ready' ? 'Ready to act' : intent === 'researching' ? 'Asking questions' : intent === 'other' ? 'Other' : '–';
+          $('sIntent').appendChild(tag);
+          var human = Boolean(d.suggestLeadCapture) && intent !== 'ready';
+          $('sHuman').textContent = human ? 'Yes' : 'No';
+          $('sSummary').textContent = d.summary || '–';
+          var parts = [];
+          if (typeof transcribeMs === 'number') parts.push('Heard you in ' + (transcribeMs / 1000).toFixed(1) + 's');
+          parts.push('answered in ' + (chatMs / 1000).toFixed(1) + 's' + (d.provider ? ' by ' + (d.provider === 'cloudflare' ? 'Cloudflare' : 'Gemini') : ''));
+          $('timings').textContent = parts.join(', ') + '.';
+        }
+
+        // ---------- the call ----------
+        function startCall() {
+          unlockSpeech();
+          $('captions').innerHTML = '';
+          $('lead').hidden = true; $('leadDone').hidden = true; $('leadForm').hidden = false;
+          ['sLang', 'sIntent', 'sHuman', 'sSummary'].forEach(function (id) { $(id).textContent = '–'; });
+          $('timings').textContent = '';
+          call = { mic: null, conversationId: null, turns: 0, startedAt: Date.now(), timer: null };
+          setState('starting', micOk ? 'Asking for your microphone…' : 'Connecting…');
+          var me = call;
+          var micPromise = micOk ? openMic().then(function (m) { return m; }, function (err) {
+            var blocked = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+            addCaption('', blocked ? 'The microphone is blocked, so you can type or tap a line instead. (Allow it in your browser to talk.)' : "I couldn't open a microphone, so you can type or tap a line instead.", 'note');
+            return null;
+          }) : Promise.resolve(null);
+          micPromise.then(function (mic) {
+            if (call !== me) { closeMic(mic); return; }
+            me.mic = mic;
+            $('typed').hidden = Boolean(mic);
+            me.timer = setInterval(tick, 500);
+            return say(GREETING, 'en', {});
+          });
+        }
+        function tick() {
+          if (!call) return;
+          var ms = Date.now() - call.startedAt;
+          var s = Math.floor(ms / 1000);
+          $('timer').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' · the demo call ends at 3:00';
+          if (ms >= MAX_CALL_MS && state !== 'ended') endCall('That was the end of the demo call. Thanks for trying it.', true);
+        }
+        function endCall(message, speakIt) {
+          var me = call;
+          if (!me) return;
+          clearInterval(me.timer);
+          var finish = function () {
+            if (call !== me) return;
+            closeMic(me.mic);
+            call = null;
+            setState('ended', 'Call ended. Press the button to call again.');
+            $('call').textContent = 'Call again';
+            $('typed').hidden = true;
+          };
+          stopSpeaking();
+          if (speakIt && message) {
+            addCaption('Northstar assistant', message, 'bot');
+            setState('speaking', 'Northstar is speaking…');
+            speak(message, 'en').then(finish);
+          } else {
+            finish();
+          }
+        }
+
+        $('call').addEventListener('click', startCall);
+        $('hang').addEventListener('click', function () { endCall('', false); });
+        $('skip').addEventListener('click', function () {
+          if (state !== 'speaking') return;
+          stopSpeaking();
+        });
+        $('asks').addEventListener('click', function (event) {
+          var btn = event.target.closest('button[data-q]');
+          if (!btn || !call || btn.disabled || state === 'thinking' || state === 'starting') return;
+          stopSpeaking();
+          respond(btn.getAttribute('data-q'), {});
+        });
+        $('typed').addEventListener('submit', function (event) {
+          event.preventDefault();
+          var text = $('typedText').value.trim();
+          if (!text || !call || state === 'thinking') return;
+          $('typedText').value = '';
+          stopSpeaking();
+          respond(text, {});
+        });
+        $('leadForm').addEventListener('submit', function (event) {
+          event.preventDefault();
+          $('leadForm').hidden = true;
+          $('leadDone').hidden = false;
+        });
+        window.addEventListener('pagehide', function () { if (call) endCall('', false); });
+        window.VoiceDemo = { get state() { return state; }, get turns() { return call ? call.turns : 0; }, forSpeech: forSpeech, speak: speak, stopSpeaking: stopSpeaking, setNatural: function (v) { natural = v; }, rank: function (code) { return voicesFor(code || 'en').map(function (v) { return v.name + ' (' + voiceScore(v) + ')'; }); },
+          get debug() { var m = call && call.mic; return m ? { frames: m.frames || 0, level: m.lastLevel || 0, threshold: m.threshold, hearing: m.hearing, rate: m.rate } : null; } };
+      })();
+    </script>
+  </body>
+</html>
