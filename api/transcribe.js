@@ -1,5 +1,5 @@
 const { getSupabase } = require('./_lib/supabase');
-const { generateAnswer } = require('./_lib/gemini');
+const llm = require('./_lib/llm-router');
 const rateLimit = require('./_lib/rate-limit');
 const { handleCors, originAllowed, ORIGIN_NOT_ALLOWED } = require('./_lib/cors');
 
@@ -34,8 +34,7 @@ module.exports = async function handler(req, res) {
   if (typeof audio !== 'string' || !audio || audio.length > MAX_AUDIO_BASE64_LENGTH || !/^[A-Za-z0-9+/]+=*$/.test(audio)) {
     return res.status(400).json({ error: 'Please send a recording of up to 30 seconds.' });
   }
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return res.status(503).json({ error: 'Voice messages are not available right now.' });
+  if (!llm.available()) return res.status(503).json({ error: 'Voice messages are not available right now.' });
 
   try {
     const supabase = getSupabase();
@@ -52,30 +51,17 @@ module.exports = async function handler(req, res) {
     }
 
     const t0 = Date.now();
-    const { text, structured } = await generateAnswer(apiKey, {
-      systemInstruction: TRANSCRIBE_INSTRUCTIONS,
-      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'audio/wav', data: audio } }, { text: 'Write down this voice message.' }] }],
-      generationConfig: { temperature: 0 },
-      responseSchema: TRANSCRIPT_SCHEMA,
+    const heard = await llm.transcribe({
+      slug: business.slug,
+      audio,
+      instructions: TRANSCRIBE_INSTRUCTIONS,
+      schema: TRANSCRIPT_SCHEMA,
       timeoutMs: TRANSCRIBE_TIMEOUT_MS
     });
-
-    let transcript = '';
-    let language = '';
-    if (structured) {
-      try {
-        const parsed = JSON.parse(text);
-        transcript = typeof parsed.text === 'string' ? parsed.text : '';
-        language = typeof parsed.language === 'string' ? parsed.language.slice(0, 10) : '';
-      } catch {
-        transcript = '';
-      }
-    } else {
-      transcript = text;
-    }
-    transcript = transcript.trim().slice(0, 2000);
-    console.log('voice transcribed', { business: business.slug, ms: Date.now() - t0, chars: transcript.length, language });
-    return res.status(200).json({ text: transcript, language });
+    const transcript = heard.text.trim().slice(0, 2000);
+    const language = heard.language.slice(0, 10);
+    console.log('voice transcribed', { business: business.slug, provider: heard.provider, ms: Date.now() - t0, chars: transcript.length, language });
+    return res.status(200).json({ text: transcript, language, provider: heard.provider });
   } catch (err) {
     console.error('Transcription failed:', err.message || err);
     return res.status(502).json({ error: "Sorry, I couldn't hear that. Please try again or type your message." });

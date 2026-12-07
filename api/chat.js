@@ -1,8 +1,9 @@
 const { getSupabase } = require('./_lib/supabase');
-const { embedTexts, generateAnswer, CHAT_MODEL } = require('./_lib/gemini');
+const { embedTexts, CHAT_MODEL } = require('./_lib/gemini');
+const llm = require('./_lib/llm-router');
 const rateLimit = require('./_lib/rate-limit');
 const { isUuid } = require('./_lib/ids');
-const { REPLY_SCHEMA, REPLY_INSTRUCTIONS, parseReply } = require('./_lib/reply-format');
+const { REPLY_SCHEMA, REPLY_INSTRUCTIONS, VOICE_INSTRUCTIONS, parseReply } = require('./_lib/reply-format');
 const { handleCors, originAllowed, ORIGIN_NOT_ALLOWED } = require('./_lib/cors');
 
 // Up to TOP_K document passages are shown to the model for each question.
@@ -29,7 +30,7 @@ module.exports = async function handler(req, res) {
   if (handleCors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { message, conversationId, business: businessSlug } = req.body || {};
+  const { message, conversationId, business: businessSlug, channel } = req.body || {};
   if (!message || typeof message !== 'string') {
     return res.status(400).json({ error: 'A message is required' });
   }
@@ -181,10 +182,11 @@ module.exports = async function handler(req, res) {
     const identity = business.assistant_name
       ? `\n\nYour name is ${business.assistant_name}. You are ${business.name}'s AI assistant. Introduce yourself by name in your first reply only. If anyone asks whether you're a person, say plainly that you're an AI assistant; don't repeat this unprompted in every reply.`
       : '';
-    const systemInstruction = business.system_prompt + identity + contextBlock + '\n' + REPLY_INSTRUCTIONS;
+    const systemInstruction = business.system_prompt + identity + contextBlock + '\n' + REPLY_INSTRUCTIONS + (channel === 'voice' ? '\n' + VOICE_INSTRUCTIONS : '');
 
     let parsed = null;
-    if (apiKey) {
+    let provider = null;
+    if (llm.available()) {
       const contents = [...earlier, { role: 'user', content: message }].map((m) => ({
         role: m.role === 'user' ? 'user' : 'model',
         parts: [{ text: m.content }]
@@ -197,7 +199,8 @@ module.exports = async function handler(req, res) {
         const remaining = deadline - Date.now();
         if (attempt > 1 && remaining < 3000) break;
         try {
-          const { text, structured } = await timed(`generate${attempt > 1 ? '-retry' : ''}`, generateAnswer(apiKey, {
+          const { text, structured, provider: usedProvider } = await timed(`generate${attempt > 1 ? '-retry' : ''}`, llm.generate({
+            slug,
             systemInstruction,
             contents,
             generationConfig: { temperature: 0.4 },
@@ -206,6 +209,7 @@ module.exports = async function handler(req, res) {
             timeoutMs: attempt === 1 ? Math.round(GENERATE_TIMEOUT_MS * 0.65) : remaining
           }));
           parsed = parseReply(text, structured);
+          provider = usedProvider;
           if (!parsed.reply) {
             console.error(`Gemini attempt ${attempt}: unusable reply:`, String(text).slice(0, 300));
             parsed = null;
@@ -258,7 +262,7 @@ module.exports = async function handler(req, res) {
     }
 
     console.log(
-      `chat timings (ms) [${CHAT_MODEL}${usedFallback ? ', FALLBACK' : ''}] intent=${parsed.intent} human=${parsed.needsHuman} lang=${parsed.language}:`,
+      `chat timings (ms) [${provider || CHAT_MODEL}${usedFallback ? ', FALLBACK' : ''}] intent=${parsed.intent} human=${parsed.needsHuman} lang=${parsed.language}:`,
       JSON.stringify(timings)
     );
     return res.status(200).json({
@@ -267,7 +271,8 @@ module.exports = async function handler(req, res) {
       suggestLeadCapture,
       intent: parsed.intent,
       language: parsed.language,
-      summary: parsed.summary
+      summary: parsed.summary,
+      provider: usedFallback ? null : provider
     });
   } catch (err) {
     console.error('Chat handler error:', err.message || err, 'timings (ms):', JSON.stringify(timings));

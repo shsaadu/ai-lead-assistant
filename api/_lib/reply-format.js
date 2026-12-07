@@ -35,6 +35,16 @@ Also fill in:
 - "needs_human": true only if you could not answer a question about this business from the information above, the visitor asks for a person, or they are complaining. Otherwise false.
 - "summary": what the visitor wants so far, in English, at most 15 words, for the team to read.`;
 
+// Added when the reply will be read aloud on a voice call (the voice demo
+// sends channel: 'voice'). Spoken replies must be short and free of anything
+// that sounds wrong read out: lists, markdown, links.
+const VOICE_INSTRUCTIONS = `
+This is a live voice call and your "reply" will be read aloud by a speech voice:
+- Reply in one to three short, natural spoken sentences (about 40 words at most).
+- No lists, markdown, emojis, links, email addresses or web addresses.
+- Say prices, times and numbers the way a person would say them aloud.
+- If the caller needs the team to act, say you'll pass it on and that a short form will appear on their screen for their details.`;
+
 function clean(value, maxLength) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
@@ -72,4 +82,4 @@ function parseReply(text, structured) {
   };
 }
 
-module.exports = { REPLY_SCHEMA, REPLY_INSTRUCTIONS, parseReply, INTENTS };
+module.exports = { REPLY_SCHEMA, REPLY_INSTRUCTIONS, VOICE_INSTRUCTIONS, parseReply, INTENTS };

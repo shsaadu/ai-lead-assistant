@@ -97,7 +97,11 @@ async function generateAnswer(apiKey, { systemInstruction, contents, generationC
       continue;
     }
 
-    if (!res.ok) throw new Error(message);
+    if (!res.ok) {
+      const err = new Error(message);
+      err.status = res.status;
+      throw err;
+    }
     const candidate = data.candidates && data.candidates[0];
     const parts = candidate && candidate.content && candidate.content.parts;
     return { text: (parts || []).map((p) => p.text || '').join(''), structured: useSchema };
