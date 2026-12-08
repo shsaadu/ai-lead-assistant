@@ -17,7 +17,7 @@
 //   LLM_STT_PROVIDERS              speech-to-text order, default "cloudflare,gemini"
 //   LLM_TTS_PROVIDERS              text-to-speech order, default "gemini,cloudflare"
 //   GEMINI_TTS_MODEL / GEMINI_TTS_VOICE   default gemini-2.5-flash-preview-tts / Kore
-//   CLOUDFLARE_TTS_MODEL           default @cf/myshell-ai/melotts (English, Spanish, French, Chinese, Japanese, Korean)
+//   CLOUDFLARE_TTS_MODEL_EN / _ES  defaults @cf/deepgram/aura-2-en / aura-2-es (the old MeloTTS was retired on 2026-11-20)
 //   LLM_FALLBACK_SLUGS             businesses allowed to use the free backup,
 //                                  comma separated, default "northstar-plumbing"
 //                                  ("*" = all). Real clients' customers should
@@ -201,10 +201,50 @@ function pcmToWavBase64(pcmBase64, rate) {
   return btoa(head + bin);
 }
 
-// The two-letter code Cloudflare's MeloTTS wants, or '' when it can't speak the language.
-function meloLang(code) {
+// Cloudflare's speech models (Deepgram Aura-2, which replaced the retired MeloTTS)
+// cover English and Spanish. Returns the model for a language, or '' when none speaks it.
+function cloudflareTtsModel(code) {
   const base = String(code || 'en').toLowerCase().split(/[-_]/)[0];
-  return { en: 'en', es: 'es', fr: 'fr', zh: 'zh', ja: 'jp', ko: 'kr' }[base] || '';
+  if (base === 'en') return process.env.CLOUDFLARE_TTS_MODEL_EN || process.env.CLOUDFLARE_TTS_MODEL || '@cf/deepgram/aura-2-en';
+  if (base === 'es') return process.env.CLOUDFLARE_TTS_MODEL_ES || '@cf/deepgram/aura-2-es';
+  return '';
+}
+
+// Aura-2 answers with the audio file itself, not JSON.
+async function cloudflareSpeak(model, text, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
+      body: JSON.stringify({ text }),
+      signal: controller.signal
+    });
+    const type = String((res.headers && res.headers.get && res.headers.get('content-type')) || '');
+    if (/audio/i.test(type)) {
+      if (!res.ok) throw Object.assign(new Error(`Cloudflare speech request failed (${res.status})`), { status: res.status });
+      return { audio: Buffer.from(await res.arrayBuffer()).toString('base64'), mime: type.split(';')[0].trim() || 'audio/mpeg' };
+    }
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!res.ok || !data || data.success === false) {
+      const detail = data && Array.isArray(data.errors) && data.errors[0] && data.errors[0].message;
+      throw Object.assign(new Error(detail || `Cloudflare speech request failed (${res.status})`), { status: res.status });
+    }
+    const audio = data.result && typeof data.result.audio === 'string' ? data.result.audio : '';
+    if (!audio) throw new Error('Cloudflare returned no audio');
+    return { audio, mime: 'audio/mpeg' };
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error(`Cloudflare did not respond within ${Math.round(timeoutMs / 100) / 10}s`);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const providers = {
@@ -294,13 +334,9 @@ const providers = {
       return { text, structured: Boolean(opts.responseSchema) };
     },
     tts: async (opts) => {
-      const lang = meloLang(opts.lang);
-      if (!lang) throw Object.assign(new Error(`Cloudflare voice does not cover language "${opts.lang}"`), { status: 400 });
-      const model = process.env.CLOUDFLARE_TTS_MODEL || '@cf/myshell-ai/melotts';
-      const result = await cloudflareRun(model, { prompt: opts.text, lang }, opts.timeoutMs);
-      const audio = typeof result.audio === 'string' ? result.audio : '';
-      if (!audio) throw new Error('Cloudflare returned no audio');
-      return { audio, mime: 'audio/mpeg' };
+      const model = cloudflareTtsModel(opts.lang);
+      if (!model) throw Object.assign(new Error(`Cloudflare voice does not cover language "${opts.lang}"`), { status: 400 });
+      return cloudflareSpeak(model, opts.text, opts.timeoutMs);
     },
     transcribe: async (opts) => {
       const model = process.env.CLOUDFLARE_STT_MODEL || DEFAULT_CF_STT_MODEL;
@@ -378,4 +414,4 @@ function resetForTests() {
   cfSupports.jsonMode = true;
 }
 
-module.exports = { generate, transcribe, tts, pcmToWavBase64, meloLang, available, status, plan, schemaPrompt, toJsonSchema, toCloudflareMessages, providers, resetForTests };
+module.exports = { generate, transcribe, tts, pcmToWavBase64, cloudflareTtsModel, available, status, plan, schemaPrompt, toJsonSchema, toCloudflareMessages, providers, resetForTests };
